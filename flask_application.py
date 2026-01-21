@@ -4,12 +4,25 @@ import os
 from initialize_datasphere_cli import set_host, cache_initialization
 from extract_helper_functions import *
 from llm_ask_helper_functions import *
+from s3_helper_functions import *
 
 app = Flask(__name__)
 port = int(os.environ.get('PORT', 3000))
 
 #load secrets of datasphere cli
 secret_cli_json_path = "secrets_file.json"
+
+with open("s3_bucket_secrets.json", "r") as f:
+    amazon_s3_secrets = json.load(f)
+
+# S3 client using root credentials (or IAM user credentials)
+# Create S3 client with root user credentials
+s3_client = boto3.client(
+    's3',
+    aws_access_key_id=amazon_s3_secrets["aws_access_key_id"],
+    aws_secret_access_key=amazon_s3_secrets["aws_secret_access_key"],
+    region_name='eu-central-1'  # Change if needed
+)
 
 with open(secret_cli_json_path, "r") as f:
     login_ds_cli_information = json.load(f)
@@ -158,7 +171,7 @@ def extract_function():
   
   return outputstring
 
-gen_ai_token = get_acces_token_ai_core(client_id=client_id_ai_core, client_secret=client_secret_ai_core, auth_url=auth_url_ai_core)
+#gen_ai_token = get_acces_token_ai_core(client_id=client_id_ai_core, client_secret=client_secret_ai_core, auth_url=auth_url_ai_core)
 
 @app.route("/", methods=["GET", "POST"])
 def run_command():
@@ -168,12 +181,24 @@ def run_command():
     if request.method == "POST":
         action = request.form.get("action")
 
+        if action == "Extract Function":
+            output = extract_function()
+
+        # if action == "Get Access Token":
+        #     gen_ai_token = get_acces_token_ai_core(client_id=client_id_ai_core, client_secret=client_secret_ai_core, auth_url=auth_url_ai_core)
+        #     output = f"retrieved access token (first 100 characters): {gen_ai_token[:100]}"
+        
         if action == "Ask question":
             question = request.form.get("question")
             output = ask_llm(question=question, token=gen_ai_token, genai_url=genai_url)
-
-        if action == "Extract Function":
-            output = extract_function()
+            save_to_s3(question=question, answer=output)
+            output = output + "\n\n(Saved question and answer to storage.)"
+        
+        # if action == "Save to S3":
+        #     answer = "test"
+        #     question = request.form.get("question")
+        #     s3_key = save_to_s3(question=question, answer=answer)
+        #     output = f"Saved to S3 with key: {s3_key}"
 
     return render_template_string(HTML, output=output, error=error)
 
@@ -181,5 +206,6 @@ def run_command():
 if __name__ == '__main__':
     set_host(host_cli)
     cache_initialization(host_cli, secret_cli_json_path)
+    gen_ai_token = get_acces_token_ai_core(client_id=client_id_ai_core, client_secret=client_secret_ai_core, auth_url=auth_url_ai_core)
     app.run(host='0.0.0.0', port=port)
     #app.run(host='127.0.0.1', port=5000, debug=True)
