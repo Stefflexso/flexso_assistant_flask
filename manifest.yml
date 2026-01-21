@@ -1,6 +1,6 @@
 ---
 applications:
-- name: myapp
+- name: ai_doc_tool_stef
   random-route: true
   path: ./
   memory: 2048M
