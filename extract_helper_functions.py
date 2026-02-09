@@ -36,7 +36,7 @@ pdf = FPDF()
 # RETRY_DELAY = 10
 def run_cli(command: str) -> str:
     count = 0
-    while count < 1: #MAX_RETRIES
+    while count < 3: #MAX_RETRIES
         proc = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8", timeout=30) #CLI_TIMEOUT
         if proc.returncode == 0:
             return proc.stdout.strip()
